@@ -18,20 +18,22 @@ modules:
     repos:
       copr:
         - ponesicek/ghostty-bin
-    remove:
-      packages:
-        # Earlier images shipped this for Handy; it cannot work on KWin and
-        # Handy picks it in preference to ydotool, so it must not be present.
-        - wtype
     install:
       packages:
-        # Text injection for Handy. NOT wtype: it needs the compositor to
-        # implement zwp_virtual_keyboard_manager_v1, which KWin does not, so it
-        # exits with "Compositor does not support the virtual keyboard protocol"
-        # on Plasma. Worse, Handy prefers wtype when it is present, so having it
-        # installed actively breaks dictation. ydotool goes through /dev/uinput
-        # at the kernel level instead and works on any compositor.
+        # Voxtype pastes/submits through uinput on KWin, not wtype's
+        # unsupported virtual-keyboard protocol.
         - ydotool
+        - wl-clipboard
+        - pipewire-alsa
+        - vulkan-loader
+        - mesa-vulkan-drivers
+        - gtk4
+        - gtk4-layer-shell
+        - libnotify
+        # Verify upstream release signatures before installing the RPM.
+        - gnupg2
+        - gnupg2-verify
+        - jq
         # Unlocks KWallet with the login password via PAM. Without it KWallet
         # prompts separately at login, and ksshaskpass cannot answer ssh-add
         # until it is unlocked, so an SSH key with a passphrase still prompts.
@@ -51,42 +53,34 @@ modules:
         - adobe-source-code-pro-fonts
         - dejavu-fonts-all
 
-  # Handy (github.com/cjpais/Handy), offline speech-to-text. Not on Flathub and
-  # not in any Fedora repo; upstream ships direct downloads only, no repo to
-  # subscribe to. The release asset name embeds the version, so
-  # /releases/latest/download/ cannot address it and a pinned URL would need
-  # bumping by hand. Resolve the latest release at build time instead.
-  #
-  # The RPM is UNSIGNED (rpm -qi shows "Signature: (none)"), so dnf verifies
-  # nothing when installing it from a URL. Upstream signs releases with Tauri's
-  # minisign updater key instead, publishing a base64-wrapped .sig alongside
-  # each asset and the public key in src-tauri/tauri.conf.json. Verify with
-  # that before installing, or this is an unverified binary from the internet
-  # running as a desktop app.
-  - type: dnf
-    install:
-      packages:
-        - minisign
-        - jq
-
+  # Track the latest stable Voxtype release on every image build.
+  # The RPM's detached signature is checked against the pinned CI release key;
+  # a signing-key rotation fails the build until its new key is reviewed.
   - type: script
     snippets:
       - |
         set -euo pipefail
-        api=https://api.github.com/repos/cjpais/Handy/releases/latest
+        api=https://api.github.com/repos/peteonrails/voxtype/releases/latest
+        fingerprint=9CCF7915B750CAE8B095ED1AA3FC9F33FD209279
         meta=$(curl -fsSL "$api")
-        url=$(jq -er '.assets[] | select(.name | endswith("x86_64.rpm")) | .browser_download_url' <<<"$meta")
+        url=$(jq -er '.assets[] | select(.name | test("^voxtype-[0-9].*\\.x86_64\\.rpm$")) | .browser_download_url' <<<"$meta")
         tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-        curl -fsSL "$url"      -o "$tmp/handy.rpm"
-        curl -fsSL "$url.sig"  -o "$tmp/handy.rpm.sig.b64"
-        # Tauri base64-wraps the minisign signature file.
-        base64 -d "$tmp/handy.rpm.sig.b64" > "$tmp/handy.rpm.minisig"
-        curl -fsSL https://raw.githubusercontent.com/cjpais/Handy/main/src-tauri/tauri.conf.json \
-          | jq -er '.plugins.updater.pubkey' | base64 -d > "$tmp/handy.pub"
-        minisign -Vm "$tmp/handy.rpm" -p "$tmp/handy.pub" -x "$tmp/handy.rpm.minisig" \
-          || { echo "Handy signature verification FAILED"; exit 1; }
+        mkdir -m 700 "$tmp/gnupg"
+        curl -fsSL "$url" -o "$tmp/voxtype.rpm"
+        curl -fsSL "$url.asc" -o "$tmp/voxtype.rpm.asc"
+        curl -fsSL "https://keys.openpgp.org/vks/v1/by-fingerprint/$fingerprint" \
+          -o "$tmp/release-key.asc"
+        gpg --homedir "$tmp/gnupg" --batch --import "$tmp/release-key.asc"
+        # Export only the pinned key, even if the key response contains others.
+        gpg --homedir "$tmp/gnupg" --batch --export "$fingerprint" > "$tmp/trusted.gpg"
+        test -s "$tmp/trusted.gpg"
+        gpgv --homedir "$tmp/gnupg" --keyring "$tmp/trusted.gpg" \
+          "$tmp/voxtype.rpm.asc" "$tmp/voxtype.rpm"
         echo "installing $url"
-        dnf install -y "$tmp/handy.rpm"
+        dnf install -y "$tmp/voxtype.rpm"
+        /usr/bin/voxtype --version
+        test -x /usr/lib/voxtype/voxtype-vulkan
+        test -x /usr/bin/voxtype-osd
 
   # Nerd Font glyphs for the shell prompt, eza, lazygit. Not packaged by
   # Fedora; this module refetches the latest on every image build.
@@ -188,6 +182,7 @@ modules:
         - syncthing.service
         - aurora-ani-brew.service
         - ydotoold.service
+        - voxtype.service
         - aurora-ani-dotfiles.timer
         - aurora-ani-zprezto-update.timer
         - aurora-ani-omp-update.timer

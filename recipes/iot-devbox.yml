@@ -91,7 +91,7 @@ modules:
 
   # starship is not in the Fedora repos. Resolve the latest release at build
   # time rather than pinning a version: CI rebuilds, so it tracks upstream with
-  # nothing to maintain. Same approach as Handy in the aurora recipe.
+  # nothing to maintain. Same approach as Voxtype in the aurora recipe.
   #
   # Not `curl | sh` with upstream's install.sh: that does arch detection we do
   # not need in a fixed x86_64 image, and it does not verify anything. The
