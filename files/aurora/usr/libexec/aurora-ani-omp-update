@@ -2,16 +2,16 @@
 # Daily omp update: the binary, the bun it installs plugins with, and every
 # installed plugin.
 #
-# omp has no auto-update of its own. `omp update` replaces the binary at
-# ~/.local/bin/omp (verified download, atomic swap). Running sessions keep the
-# old binary until they restart; the omp-autoupdate plugin, if installed,
-# restarts idle sessions into the new one. Its own scheduler is not used: this
-# unit is the only updater.
+# `omp update` replaces the binary at ~/.local/bin/omp (verified download,
+# atomic swap). Running sessions keep the old binary until they restart. omp's
+# built-in auto-update (`update.auto`) also installs releases, but only when a
+# session launches; this unit keeps idle machines current too. The two cannot
+# collide: `omp update` refuses to run while another update is installing.
 #
 # Plugins need two passes. A bare `omp plugin upgrade` covers marketplace
-# plugins only, so npm and git plugins (context-mode, omp-autoupdate) are read
-# from the plugin manifest and upgraded one by one. Local links and file:
-# specs have nothing to upgrade and are skipped.
+# plugins only, so npm and git plugins (e.g. context-mode) are read from the
+# plugin manifest and upgraded one by one. Local links and file: specs have
+# nothing to upgrade and are skipped.
 #
 # Plugin upgrades shell out to `bun install`, and bun comes from mise. The
 # global mise config (chezmoi) sets bun = "latest"; without a global bun the
