@@ -82,12 +82,15 @@ if [ -n "$drift" ]; then
   printf 'replacing local edits with the repo copy:\n%s\n' "$drift"
 fi
 
+# --force: a target edited since chezmoi last wrote it otherwise makes apply
+# prompt, and with no TTY under systemd that prompt fails every night. Replacing
+# local edits is the consumer-only contract; the drift is logged above.
+#
 # Failure is left visible: the unit goes to failed, rather than reporting
-# success on a half-applied home. The usual cause is a missing age identity, so
-# the encrypted entries cannot be decrypted.
-if ! "$chezmoi" apply; then
-  echo "chezmoi apply failed; home may be partially applied."
-  echo "if the age identity is missing, restore ~/.config/chezmoi/key.txt"
+# success on a half-applied home.
+if ! "$chezmoi" apply --force --no-tty; then
+  echo "chezmoi apply failed; home may be partially applied. See the error above;"
+  echo "a missing age identity (~/.config/chezmoi/key.txt) stops encrypted entries."
   exit 1
 fi
 
