@@ -14,10 +14,12 @@ modules:
         destination: /
 
   # ghostty is not in Fedora and has no Flathub build, hence the COPR.
+  # ponesicek/ghostty-bin never got a fedora-45 chroot and 404'd every build
+  # once aurora-dx moved to F45; scottames/ghostty is the one upstream links.
   - type: dnf
     repos:
       copr:
-        - ponesicek/ghostty-bin
+        - scottames/ghostty
     install:
       packages:
         # Voxtype pastes/submits through uinput on KWin, not wtype's

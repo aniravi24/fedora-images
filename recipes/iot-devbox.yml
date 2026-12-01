@@ -29,8 +29,9 @@ modules:
         # feel the same. Aurora gets these from Homebrew only because the ublue
         # base ships it; bootstrapping brew on IoT would mean a first-boot unit
         # and a second update path for no gain, so they come from Fedora here
-        # and update with the image. starship is not packaged and is fetched
-        # from its GitHub release below. lazydocker, dive, dust, doggo and
+        # and update with the image. starship, procs and tealdeer are not
+        # packaged for this Fedora release and are fetched from their GitHub
+        # releases below. lazydocker, dive, dust, doggo and
         # watchman are desktop conveniences and are deliberately not carried.
         - zsh
         - chezmoi
@@ -47,9 +48,7 @@ modules:
         - gh
         - k9s
         - duf
-        - procs
         - trash-cli
-        - tealdeer
         # semanage, for the mise/node SELinux relabel. IoT ships bare.
         - policycoreutils-python-utils
         - firewalld
@@ -116,6 +115,29 @@ modules:
         chmod 0755 /usr/bin/starship
         rm -rf "$tmp"
         /usr/bin/starship --version
+
+  # procs and tealdeer were dropped from Fedora 45. Same latest-release
+  # approach as starship; neither publishes a usable checksum file for every
+  # asset, so verify against the sha256 digest GitHub records for the asset.
+  - type: script
+    snippets:
+      - |
+        set -euo pipefail
+        fetch() { # repo asset-regex dest
+          local meta url digest
+          meta=$(curl -fsSL "https://api.github.com/repos/$1/releases/latest")
+          url=$(jq -er --arg r "$2" '[.assets[] | select(.name | test($r))] | if length == 1 then .[0].browser_download_url else error("expected one asset matching \($r)") end' <<<"$meta")
+          digest=$(jq -er --arg u "$url" '.assets[] | select(.browser_download_url == $u) | .digest | ltrimstr("sha256:")' <<<"$meta")
+          curl -fsSL "$url" -o "$3"
+          echo "$digest  $3" | sha256sum -c - || { echo "$1 checksum mismatch"; exit 1; }
+        }
+        tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+        fetch dalance/procs '^procs-[0-9.]+-[0-9]+\.x86_64\.rpm$' "$tmp/procs.rpm"
+        dnf install -y "$tmp/procs.rpm"
+        fetch tealdeer-rs/tealdeer '^tealdeer-linux-x86_64-musl$' "$tmp/tldr"
+        install -m 0755 "$tmp/tldr" /usr/bin/tldr
+        /usr/bin/procs --version
+        /usr/bin/tldr --version
 
   - type: systemd
     system:
