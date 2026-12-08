@@ -95,16 +95,15 @@ modules:
   # Not `curl | sh` with upstream's install.sh: that does arch detection we do
   # not need in a fixed x86_64 image, and it does not verify anything. The
   # release publishes a .sha256 per asset, so download, check, then extract.
+  # Asset names carry no version, so the releases/latest/download redirect
+  # works and no (rate-limited) API call is needed.
   - type: script
     snippets:
       - |
         set -euo pipefail
-        api=https://api.github.com/repos/starship/starship/releases/latest
         asset=starship-x86_64-unknown-linux-gnu.tar.gz
-        url=$(curl -fsSL "$api" | jq -er --arg a "$asset" \
-          '.assets[] | select(.name == $a) | .browser_download_url')
-        sha=$(curl -fsSL "$api" | jq -er --arg a "$asset.sha256" \
-          '.assets[] | select(.name == $a) | .browser_download_url')
+        url=https://github.com/starship/starship/releases/latest/download/$asset
+        sha=$url.sha256
         tmp=$(mktemp -d)
         curl -fsSL "$url" -o "$tmp/$asset"
         curl -fsSL "$sha" -o "$tmp/$asset.sha256"
@@ -119,13 +118,23 @@ modules:
   # procs and tealdeer were dropped from Fedora 45. Same latest-release
   # approach as starship; neither publishes a usable checksum file for every
   # asset, so verify against the sha256 digest GitHub records for the asset.
+  # The API call is authenticated: anonymous calls from shared runner IPs hit
+  # the 60/hour limit and fail with 403.
   - type: script
+    secrets:
+      - type: env
+        name: GITHUB_TOKEN
+        mount:
+          type: env
+          name: GITHUB_TOKEN
     snippets:
       - |
         set -euo pipefail
+        auth=()
+        [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
         fetch() { # repo asset-regex dest
           local meta url digest
-          meta=$(curl -fsSL "https://api.github.com/repos/$1/releases/latest")
+          meta=$(curl -fsSL "${auth[@]}" "https://api.github.com/repos/$1/releases/latest")
           url=$(jq -er --arg r "$2" '[.assets[] | select(.name | test($r))] | if length == 1 then .[0].browser_download_url else error("expected one asset matching \($r)") end' <<<"$meta")
           digest=$(jq -er --arg u "$url" '.assets[] | select(.browser_download_url == $u) | .digest | ltrimstr("sha256:")' <<<"$meta")
           curl -fsSL "$url" -o "$3"

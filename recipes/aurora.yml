@@ -58,13 +58,23 @@ modules:
   # Track the latest stable Voxtype release on every image build.
   # The RPM's detached signature is checked against the pinned CI release key;
   # a signing-key rotation fails the build until its new key is reviewed.
+  # The API call is authenticated: anonymous calls from shared runner IPs hit
+  # the 60/hour limit and fail with 403.
   - type: script
+    secrets:
+      - type: env
+        name: GITHUB_TOKEN
+        mount:
+          type: env
+          name: GITHUB_TOKEN
     snippets:
       - |
         set -euo pipefail
         api=https://api.github.com/repos/peteonrails/voxtype/releases/latest
         fingerprint=9CCF7915B750CAE8B095ED1AA3FC9F33FD209279
-        meta=$(curl -fsSL "$api")
+        auth=()
+        [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+        meta=$(curl -fsSL "${auth[@]}" "$api")
         url=$(jq -er '.assets[] | select(.name | test("^voxtype-[0-9].*\\.x86_64\\.rpm$")) | .browser_download_url' <<<"$meta")
         tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
         mkdir -m 700 "$tmp/gnupg"

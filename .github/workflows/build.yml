@@ -30,6 +30,10 @@ jobs:
     steps:
       - name: Build Custom Image
         uses: blue-build/github-action@v1.12
+        # Mounted as a BlueBuild secret into the modules that query the
+        # GitHub API; never written into an image layer.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           recipe: ${{ matrix.recipe }}
           cosign_private_key: ${{ secrets.SIGNING_SECRET }}
