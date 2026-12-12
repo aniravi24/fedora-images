@@ -49,8 +49,6 @@ modules:
         - k9s
         - duf
         - trash-cli
-        # semanage, for the mise/node SELinux relabel. IoT ships bare.
-        - policycoreutils-python-utils
         - firewalld
         - git
         - unzip
@@ -152,11 +150,6 @@ modules:
     system:
       enabled:
         - console-powerdown.service
-        # portless installs a system unit whose ExecStart is node under
-        # ~/.local/share/mise. init_t may not execute data_home_t, so it
-        # dies with 203/EXEC and installdeps.sh reinstalls it, with sudo,
-        # on every run.
-        - aurora-ani-mise-selinux.service
         # Sets zsh as the login shell and joins the developer groups, same as
         # the desktop. Without it the box logs in to bash and none of the zsh
         # config applies.
