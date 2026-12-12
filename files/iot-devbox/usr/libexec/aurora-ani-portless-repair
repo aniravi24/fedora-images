@@ -1,0 +1,34 @@
+#!/usr/bin/bash
+# Reinstall the portless user service when mise upgrades portless.
+#
+# portless writes the exact portless version into its user unit's ExecStart.
+# mise deletes the old version on upgrade, so the unit points at a missing
+# cli.js and the proxy on 443 stops. Re-running `portless service install`
+# from the new version rewrites the unit. Runs as the user (no sudo), from a
+# path unit watching mise's portless installs.
+set -uo pipefail
+unit="$HOME/.config/systemd/user/portless.service"
+[ -f "$unit" ] || exit 0
+
+cli=$(grep -m1 '^ExecStart=' "$unit" | grep -oE '/[^" ]+/portless/dist/cli\.js') || cli=
+[ -n "$cli" ] && [ -f "$cli" ] && exit 0
+
+installs="$HOME/.local/share/mise/installs"
+newest() { # newest <dir>: highest x.y.z subdirectory name
+  local d
+  for d in "$1"/*/; do
+    d=${d%/}; d=${d##*/}
+    case "$d" in [0-9]*.[0-9]*.[0-9]*) echo "$d" ;; esac
+  done | sort -V | tail -1
+}
+pv=$(newest "$installs/npm-portless")
+nv=$(newest "$installs/node")
+[ -n "$pv" ] && [ -n "$nv" ] || { echo "portless or node not installed by mise"; exit 0; }
+new_cli=$(ls "$installs/npm-portless/$pv"/node_modules/portless/dist/cli.js \
+  "$installs/npm-portless/$pv"/node_modules/.mise/portless@*/node_modules/portless/dist/cli.js 2>/dev/null | head -1)
+[ -n "$new_cli" ] || { echo "no cli.js under portless $pv"; exit 1; }
+
+state=$(grep -m1 '^Environment=PORTLESS_STATE_DIR=' "$unit" | cut -d= -f3- | tr -d '"')
+export PATH="$installs/node/$nv/bin:$PATH"
+echo "portless: $cli is gone, reinstalling from portless $pv"
+exec node "$new_cli" service install --state-dir "${state:-$HOME/.portless}"

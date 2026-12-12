@@ -172,5 +172,6 @@ modules:
         # omp, bun and omp plugins. Same script as the laptop; on this box it
         # also relies on Linger=yes to run with nobody logged in.
         - aurora-ani-omp-update.timer
+        - aurora-ani-portless-repair.path
 
   - type: signing

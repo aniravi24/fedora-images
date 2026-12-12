@@ -197,6 +197,7 @@ modules:
         - aurora-ani-dotfiles.timer
         - aurora-ani-zprezto-update.timer
         - aurora-ani-omp-update.timer
+        - aurora-ani-portless-repair.path
 
   # Requires cosign.pub at the repo root and SIGNING_SECRET as a repo secret.
   - type: signing

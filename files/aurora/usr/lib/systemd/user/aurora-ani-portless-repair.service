@@ -1,0 +1,7 @@
+[Unit]
+Description=Reinstall the portless service after mise upgrades portless
+ConditionPathExists=/usr/libexec/aurora-ani-portless-repair
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/aurora-ani-portless-repair

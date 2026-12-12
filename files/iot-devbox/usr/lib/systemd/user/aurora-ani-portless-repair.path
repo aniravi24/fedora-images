@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch mise's portless installs for upgrades
+
+[Path]
+PathChanged=%h/.local/share/mise/installs/npm-portless
+Unit=aurora-ani-portless-repair.service
+
+[Install]
+WantedBy=default.target
