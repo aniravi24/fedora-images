@@ -1,0 +1,6 @@
+#!/usr/bin/bash
+# The command-line tools ship read-only in the image, so point sdkmanager at
+# the writable per-user SDK; without --sdk_root it would try to install next to
+# itself under /usr.
+exec /usr/lib/android-sdk/cmdline-tools/latest/bin/sdkmanager \
+  --sdk_root="${ANDROID_HOME:-$HOME/Android/Sdk}" "$@"

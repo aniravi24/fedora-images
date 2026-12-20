@@ -146,6 +146,25 @@ modules:
         /usr/bin/procs --version
         /usr/bin/tldr --version
 
+  # Android SDK command-line tools, same as the aurora recipe: latest on every
+  # build, verified against the sha256 in Homebrew's cask API since Google
+  # publishes none. The SDK itself is per-user (/etc/profile.d/android-sdk.sh).
+  - type: script
+    snippets:
+      - |
+        set -euo pipefail
+        meta=$(curl -fsSL https://formulae.brew.sh/api/cask/android-commandlinetools.json)
+        url=$(jq -er '.variations.x86_64_linux.url' <<<"$meta")
+        sha=$(jq -er '.variations.x86_64_linux.sha256' <<<"$meta")
+        tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+        curl -fsSL "$url" -o "$tmp/cmdline-tools.zip"
+        echo "$sha  $tmp/cmdline-tools.zip" | sha256sum -c - \
+          || { echo "android cmdline-tools checksum mismatch"; exit 1; }
+        unzip -q "$tmp/cmdline-tools.zip" -d "$tmp"
+        mkdir -p /usr/lib/android-sdk/cmdline-tools
+        mv "$tmp/cmdline-tools" /usr/lib/android-sdk/cmdline-tools/latest
+        test -x /usr/lib/android-sdk/cmdline-tools/latest/bin/sdkmanager
+
   - type: systemd
     system:
       enabled:

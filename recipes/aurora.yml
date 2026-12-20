@@ -94,6 +94,26 @@ modules:
         test -x /usr/lib/voxtype/voxtype-vulkan
         test -x /usr/bin/voxtype-osd
 
+  # Android SDK command-line tools, latest on every image build. Google
+  # publishes no checksum next to the zip; Homebrew's cask API carries the
+  # current Linux URL and its sha256. Only the tools live in the image: the SDK
+  # itself is per-user and writable (see /etc/profile.d/android-sdk.sh).
+  - type: script
+    snippets:
+      - |
+        set -euo pipefail
+        meta=$(curl -fsSL https://formulae.brew.sh/api/cask/android-commandlinetools.json)
+        url=$(jq -er '.variations.x86_64_linux.url' <<<"$meta")
+        sha=$(jq -er '.variations.x86_64_linux.sha256' <<<"$meta")
+        tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+        curl -fsSL "$url" -o "$tmp/cmdline-tools.zip"
+        echo "$sha  $tmp/cmdline-tools.zip" | sha256sum -c - \
+          || { echo "android cmdline-tools checksum mismatch"; exit 1; }
+        unzip -q "$tmp/cmdline-tools.zip" -d "$tmp"
+        mkdir -p /usr/lib/android-sdk/cmdline-tools
+        mv "$tmp/cmdline-tools" /usr/lib/android-sdk/cmdline-tools/latest
+        test -x /usr/lib/android-sdk/cmdline-tools/latest/bin/sdkmanager
+
   # Nerd Font glyphs for the shell prompt, eza, lazygit. Not packaged by
   # Fedora; this module refetches the latest on every image build.
   - type: fonts
