@@ -13,13 +13,7 @@ modules:
       - source: aurora
         destination: /
 
-  # ghostty is not in Fedora and has no Flathub build, hence the COPR.
-  # ponesicek/ghostty-bin never got a fedora-45 chroot and 404'd every build
-  # once aurora-dx moved to F45; scottames/ghostty is the one upstream links.
   - type: dnf
-    repos:
-      copr:
-        - scottames/ghostty
     install:
       packages:
         # Voxtype pastes/submits through uinput on KWin, not wtype's
@@ -42,7 +36,6 @@ modules:
         # See ublue-os/bluefin#1154. NOTE: the wallet password must match the
         # login password for this to work.
         - kwallet-pam
-        - ghostty
         - syncthing
         - gvfs-mtp
         - gvfs-gphoto2
