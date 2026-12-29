@@ -1,0 +1,4 @@
+# Set the time zone from the current location. Plasma ships this module off and
+# only exposes it under Background Services. kded6 still reads kded5rc.
+[Module-geotimezoned]
+autoload=true

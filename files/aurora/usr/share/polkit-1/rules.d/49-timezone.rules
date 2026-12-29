@@ -1,0 +1,8 @@
+// Let geotimezoned (enabled in /etc/xdg/kded5rc) change the time zone without
+// a password prompt at every new location.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.timedate1.set-timezone" &&
+        subject.local && subject.active && subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});
