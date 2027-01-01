@@ -1,0 +1,13 @@
+{
+    "modules": {
+        "distrobox": {
+            "disable": false
+        },
+        "fwupd": {
+            "disable": false
+        },
+        "system": {
+            "notify-staged": true
+        }
+    }
+}

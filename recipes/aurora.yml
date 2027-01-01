@@ -200,6 +200,9 @@ modules:
         - aurora-ani-groups.path
         - aurora-ani-signal-desktop.path
         - docker.service
+        # Keep LVFS metadata fresh so uupd's firmware notices are current
+        # (enabled in files/aurora/usr/lib/uupd/config.json).
+        - fwupd-refresh.timer
     user:
       enabled:
         - ssh-agent.socket
