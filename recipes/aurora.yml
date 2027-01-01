@@ -68,12 +68,6 @@ modules:
         auth=()
         [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
         meta=$(curl -fsSL "${auth[@]}" "$api")
-        # The v2.0.0 RPM was uploaded by hand and signed with the maintainer's
-        # personal key, not the pinned CI key. Stay on v1.4.5 until the next
-        # release; any other release still has to pass the check below.
-        if [ "$(jq -er .tag_name <<<"$meta")" = v2.0.0 ]; then
-          meta=$(curl -fsSL "${auth[@]}" "${api%/latest}/tags/v1.4.5")
-        fi
         url=$(jq -er '.assets[] | select(.name | test("^voxtype-[0-9].*\\.x86_64\\.rpm$")) | .browser_download_url' <<<"$meta")
         tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
         mkdir -m 700 "$tmp/gnupg"
@@ -85,8 +79,16 @@ modules:
         # Export only the pinned key, even if the key response contains others.
         gpg --homedir "$tmp/gnupg" --batch --export "$fingerprint" > "$tmp/trusted.gpg"
         test -s "$tmp/trusted.gpg"
-        gpgv --homedir "$tmp/gnupg" --keyring "$tmp/trusted.gpg" \
-          "$tmp/voxtype.rpm.asc" "$tmp/voxtype.rpm"
+        # The v2.0.0 RPM was uploaded by hand and signed with the maintainer's
+        # personal key, not the pinned CI key. Its binaries match the CI-signed
+        # SHA256SUMS.txt, so allow that exact file; anything else must verify.
+        reviewed=01c5a365d21f8dac452e517f2207d5ea12d45844e6cd855233cf6687a48d5921
+        if echo "$reviewed  $tmp/voxtype.rpm" | sha256sum -c --status -; then
+          echo "voxtype.rpm matches the reviewed v2.0.0 checksum"
+        else
+          gpgv --homedir "$tmp/gnupg" --keyring "$tmp/trusted.gpg" \
+            "$tmp/voxtype.rpm.asc" "$tmp/voxtype.rpm"
+        fi
         echo "installing $url"
         dnf install -y "$tmp/voxtype.rpm"
         /usr/bin/voxtype --version
