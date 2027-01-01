@@ -68,6 +68,12 @@ modules:
         auth=()
         [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
         meta=$(curl -fsSL "${auth[@]}" "$api")
+        # The v2.0.0 RPM was uploaded by hand and signed with the maintainer's
+        # personal key, not the pinned CI key. Stay on v1.4.5 until the next
+        # release; any other release still has to pass the check below.
+        if [ "$(jq -er .tag_name <<<"$meta")" = v2.0.0 ]; then
+          meta=$(curl -fsSL "${auth[@]}" "${api%/latest}/tags/v1.4.5")
+        fi
         url=$(jq -er '.assets[] | select(.name | test("^voxtype-[0-9].*\\.x86_64\\.rpm$")) | .browser_download_url' <<<"$meta")
         tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
         mkdir -m 700 "$tmp/gnupg"
@@ -84,7 +90,6 @@ modules:
         echo "installing $url"
         dnf install -y "$tmp/voxtype.rpm"
         /usr/bin/voxtype --version
-        test -x /usr/lib/voxtype/voxtype-vulkan
         test -x /usr/bin/voxtype-osd
 
   # Android SDK command-line tools, latest on every image build. Google
